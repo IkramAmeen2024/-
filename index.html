@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>সহজ যাতায়াত - প্রো</title>
+    
+    <meta name="theme-color" content="#10b981">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIsাবহজ যাতায়াত প্রোIiwKICAic2hvcnRfbmFtZSI6ICLাবহজ যাতায়াতIiwKICAic3RhcnRfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNmM2Y0ZjYiLAogICJ0aGVtZV9jb2xvciI6ICIjMTBiOTgxIiwKICAiaWNvbnMiOiBbCiAgICB7CiAgICAgICJzcmMiOiAiaHR0cHM6Ly9jZG4taWNvbnMtcG5nLmZsYXRpY29uLmNvbS81MTIvMzQ0OC8zNDQ4NjA5LnBuZyIsCiAgICAgICJzaXplcyI6ICI1MTJ4NTEyIiwKICAgICAgInR5cGUiOiAiaW1hZ2UvcG5nIgogICAgfQogIF0KfQ==">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-geosearch@3.11.0/dist/geosearch.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Hind Siliguri', sans-serif; background: #f3f4f6; overflow: hidden; }
+        #map { height: 100vh; width: 100%; z-index: 1; }
+        .glass-sheet { background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(20px); border-radius: 2.5rem 2.5rem 0 0; box-shadow: 0 -15px 40px rgba(0,0,0,0.1); transition: all 0.5s ease; }
+        .search-box { position: absolute; top: 75px; left: 15px; right: 15px; z-index: 1000; }
+        .filter-chip { transition: all 0.3s; cursor: pointer; white-space: nowrap; }
+        .filter-chip.active { background-color: #10b981; color: white; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); }
+        .back-btn { background: white; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+
+    <header class="fixed top-0 left-0 right-0 z-[1001] bg-white px-5 py-4 flex justify-between items-center border-b border-gray-100">
+        <div class="flex items-center gap-2">
+            <div class="bg-emerald-500 p-2 rounded-xl text-white shadow-lg">✨</div>
+            <h1 class="text-xl font-bold text-gray-800 italic">সহজ যাতায়াত</h1>
+        </div>
+        <button onclick="window.open('tel:999')" class="bg-red-50 text-red-600 px-4 py-1.5 rounded-full text-xs font-bold border border-red-100 animate-pulse">SOS 999</button>
+    </header>
+
+    <div class="search-box">
+        <div class="relative group">
+            <input type="text" id="dest-input" placeholder="গন্তব্য লিখুন অথবা ম্যাপে ক্লিক করুন..." 
+                   class="w-full p-4 pl-12 rounded-2xl bg-white shadow-2xl border-none outline-none focus:ring-2 ring-emerald-500 text-sm">
+            <span class="absolute left-4 top-4 text-gray-400">📍</span>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="ui-panel" class="glass-sheet fixed bottom-0 left-0 right-0 z-[1001] p-6 max-h-[80vh] overflow-y-auto no-scrollbar">
+        <div class="w-12 h-1.5 bg-gray-200 mx-auto mb-6 rounded-full"></div>
+
+        <div id="view-role" class="space-y-6">
+            <div class="flex flex-col gap-4">
+                <button onclick="activatePassenger()" class="w-full p-5 bg-emerald-500 text-white rounded-[2rem] font-bold shadow-xl flex items-center justify-between px-8">
+                    <span class="text-lg">গাড়ি খুঁজুন</span>
+                    <span class="text-3xl">🚗</span>
+                </button>
+                <button onclick="showDriverForm()" class="w-full p-5 bg-white border-2 border-emerald-500 text-emerald-700 rounded-[2rem] font-bold flex items-center justify-between px-8">
+                    <span class="text-lg">চালক হিসেবে যোগ দিন</span>
+                    <span class="text-3xl">🛵</span>
+                </button>
+            </div>
+            
+            <div id="history-section" class="mt-6 hidden">
+                <h4 class="font-bold text-gray-700 mb-3 border-b pb-1 text-sm">সাম্প্রতিক ট্রিপসমূহ</h4>
+                <div id="history-list" class="space-y-2"></div>
+            </div>
+        </div>
+
+        <div id="view-passenger" class="hidden space-y-5">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-4">
+                    <button onclick="goBack()" class="back-btn">⬅️</button>
+                    <h3 class="font-bold text-gray-800">কাছাকাছি যানবাহন</h3>
+                </div>
+                <button onclick="shareTrip()" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-xl">শেয়ার 🔗</button>
+            </div>
+
+            <div class="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+                <div onclick="filterDrivers('সব')" class="filter-chip active px-5 py-2 rounded-full bg-gray-100 text-sm font-bold" id="f-all">সব</div>
+                <div onclick="filterDrivers('বাইক')" class="filter-chip px-5 py-2 rounded-full bg-gray-100 text-sm font-bold" id="f-bike">বাইক</div>
+                <div onclick="filterDrivers('সিএনজি')" class="filter-chip px-5 py-2 rounded-full bg-gray-100 text-sm font-bold" id="f-cng">সিএনজি</div>
+                <div onclick="filterDrivers('অটো')" class="filter-chip px-5 py-2 rounded-full bg-gray-100 text-sm font-bold" id="f-auto">অটো</div>
+            </div>
+
+            <div id="driver-list" class="space-y-3"></div>
+        </div>
+
+        <div id="view-driver-reg" class="hidden space-y-4">
+            <div class="flex items-center gap-4">
+                <button onclick="goBack()" class="back-btn">⬅️</button>
+                <h3 class="font-bold text-gray-800">চালক প্রোফাইল</h3>
+            </div>
+            <div class="space-y-3" id="reg-form">
+                <input id="dr-name" type="text" placeholder="নাম" class="w-full p-4 bg-gray-50 rounded-2xl outline-none border border-gray-100">
+                <input id="dr-phone" type="tel" placeholder="ফোন নম্বর" class="w-full p-4 bg-gray-50 rounded-2xl outline-none border border-gray-100">
+                <select id="dr-type" class="w-full p-4 bg-gray-50 rounded-2xl outline-none border border-gray-100">
+                    <option value="বাইক">মোটরসাইকেল</option>
+                    <option value="সিএনজি">সিএনজি</option>
+                    <option value="অটো">অটো-রিকশা</option>
+                </select>
+                <div class="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
+                    <label class="text-[10px] font-bold text-emerald-700 uppercase tracking-tighter">ভাড়া (৳/কিমি)</label>
+                    <input id="dr-rate" type="number" value="15" class="w-full bg-transparent text-xl font-bold outline-none">
+                </div>
+                <button onclick="submitDriver()" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-bold shadow-lg">সার্ভিস শুরু করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-geosearch@3.11.0/dist/bundle.min.js"></script>
+
+    <script>
+        // 1. Firebase Config (Secure with Database Rules later)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAZAAbp698EHEQnRukrt5BEaTir6EW7UxI",
+            databaseURL: "https://sohoj-jayatayat-default-rtdb.firebaseio.com"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 2. Map Setup with smooth movement
+        const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([23.685, 90.356], 13);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+
+        let userLat, userLng, destMarker, tripDist = 0, currentFilter = 'সব', userMarker, watchID;
+        let driverMarkers = {}; // Store markers to move smoothly
+
+        // 3. Geolocation & Real-time Update
+        function initLocation() {
+            if (navigator.geolocation) {
+                watchID = navigator.geolocation.watchPosition(p => {
+                    userLat = p.coords.latitude; userLng = p.coords.longitude;
+                    if (!userMarker) {
+                        userMarker = L.marker([userLat, userLng], {
+                            icon: L.divIcon({className: 'bg-emerald-500 w-4 h-4 rounded-full border-2 border-white shadow-lg'})
+                        }).addTo(map);
+                        map.setView([userLat, userLng], 15);
+                    } else { userMarker.setLatLng([userLat, userLng]); }
+                    
+                    // Update location in DB if user is a driver
+                    if(localStorage.getItem('isDriverOnline') === 'true') {
+                        const phone = localStorage.getItem('driverPhone');
+                        db.ref('active_drivers/' + phone).update({ lat: userLat, lng: userLng, lastSeen: Date.now() });
+                    }
+                }, e => console.error(e), { enableHighAccuracy: true });
+            }
+        }
+        initLocation();
+
+        // 4. Destination Logic
+        map.on('click', e => setDestination(e.latlng.lat, e.latlng.lng, "ম্যাপ পয়েন্ট"));
+
+        const provider = new window.GeoSearch.OpenStreetMapProvider({ params: { countrycodes: 'bd' } });
+        document.getElementById('dest-input').addEventListener('keypress', async (e) => {
+            if(e.key === 'Enter') {
+                const results = await provider.search({ query: e.target.value });
+                if(results.length > 0) setDestination(results[0].y, results[0].x, results[0].label);
+            }
+        });
+
+        function setDestination(lat, lng, label) {
+            if(destMarker) map.removeLayer(destMarker);
+            destMarker = L.marker([lat, lng], {icon: L.icon({iconUrl: 'https://cdn-icons-png.flaticon.com/512/684/684908.png', iconSize: [30, 30]})}).addTo(map);
+            map.fitBounds([[userLat, userLng], [lat, lng]], {padding: [50, 50]});
+            tripDist = calcDist(userLat, userLng, lat, lng);
+            activatePassenger();
+        }
+
+        // 5. UI Controls
+        function activatePassenger() { toggleViews('view-passenger'); loadDrivers(); }
+        function showDriverForm() { toggleViews('view-driver-reg'); }
+        function goBack() { toggleViews('view-role'); loadHistory(); }
+        function toggleViews(id) {
+            ['view-role', 'view-passenger', 'view-driver-reg'].forEach(v => document.getElementById(v).classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        // 6. Driver Fetching & Auto-Cleanup (Logic to hide inactive)
+        function loadDrivers() {
+            const list = document.getElementById('driver-list');
+            db.ref('active_drivers').on('value', snap => {
+                list.innerHTML = "";
+                const drivers = snap.val();
+                if(!drivers) return list.innerHTML = "<p class='text-center text-gray-400 py-10'>চালক নেই</p>";
+                
+                const now = Date.now();
+                for(let id in drivers) {
+                    const d = drivers[id];
+                    // Hide if inactive for more than 15 mins
+                    if(now - d.lastSeen > 900000) continue; 
+                    if(currentFilter !== 'সব' && d.type !== currentFilter) continue;
+
+                    const fare = Math.round((tripDist * d.rate) + 20);
+                    const distance = calcDist(userLat, userLng, d.lat, d.lng).toFixed(1);
+
+                    list.innerHTML += `
+                        <div class="p-4 bg-white rounded-3xl shadow-sm border border-gray-50 flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <div class="text-2xl">${d.type==='বাইক'?'🛵':d.type==='সিএনজি'?'🛺':'🚗'}</div>
+                                <div><h4 class="font-bold text-sm">${d.name} <span class="text-orange-500 text-[10px]">⭐ ${d.avgRating||'নতুন'}</span></h4>
+                                <p class="text-[9px] text-gray-400 font-bold tracking-tighter">${distance}km দূরে | ৳${fare}</p></div>
+                            </div>
+                            <button onclick="callDriver('${d.phone}','${d.name}','${d.type}','${fare}')" class="w-10 h-10 bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-lg">📞</button>
+                        </div>`;
+                }
+            });
+        }
+
+        function filterDrivers(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            document.getElementById('f-' + (type === 'সব' ? 'all' : type === 'বাইক' ? 'bike' : type === 'সিএনজি' ? 'cng' : 'auto')).classList.add('active');
+            loadDrivers();
+        }
+
+        function callDriver(phone, name, type, fare) {
+            saveTripToHistory(name, type, fare);
+            window.location.href = `tel:${phone}`;
+            setTimeout(() => giveRating(phone), 5000);
+        }
+
+        function saveTripToHistory(name, type, fare) {
+            let history = JSON.parse(localStorage.getItem('rideHistory')) || [];
+            history.unshift({ name, type, fare, date: new Date().toLocaleString('bn-BD') });
+            if(history.length > 5) history.pop();
+            localStorage.setItem('rideHistory', JSON.stringify(history));
+        }
+
+        function loadHistory() {
+            const list = document.getElementById('history-list');
+            const section = document.getElementById('history-section');
+            const history = JSON.parse(localStorage.getItem('rideHistory')) || [];
+            if(history.length > 0) {
+                section.classList.remove('hidden');
+                list.innerHTML = history.map(t => `
+                    <div class="p-3 bg-emerald-50 rounded-xl flex justify-between items-center border border-emerald-100">
+                        <div><p class="text-xs font-bold text-gray-800">${t.name}</p><p class="text-[9px] text-gray-500">${t.date}</p></div>
+                        <div class="text-emerald-700 font-bold text-sm">৳${t.fare}</div>
+                    </div>`).join('');
+            }
+        }
+
+        function giveRating(phone) {
+            const star = prompt("চালক কেমন ছিল? রেটিং দিন (১-৫):");
+            const val = parseFloat(star);
+            if(val >= 1 && val <= 5) {
+                db.ref('active_drivers/' + phone).transaction(d => {
+                    if(d) {
+                        d.totalStars = (d.totalStars || 0) + val;
+                        d.ratingCount = (d.ratingCount || 0) + 1;
+                        d.avgRating = (d.totalStars / d.ratingCount).toFixed(1);
+                    }
+                    return d;
+                });
+            }
+        }
+
+        function submitDriver() {
+            const name = document.getElementById('dr-name').value, phone = document.getElementById('dr-phone').value;
+            const type = document.getElementById('dr-type').value, rate = document.getElementById('dr-rate').value;
+            if(!name || !phone) return alert("সঠিক তথ্য দিন");
+            
+            localStorage.setItem('isDriverOnline', 'true');
+            localStorage.setItem('driverPhone', phone);
+
+            db.ref('active_drivers/' + phone).set({
+                name, phone, type, rate: Number(rate), lat: userLat, lng: userLng, lastSeen: Date.now()
+            }).then(() => {
+                document.getElementById('reg-form').innerHTML = `<div class="text-center py-5"><h3 class="font-bold text-green-600">আপনি এখন লাইভ!</h3><p class="text-xs text-gray-500">আপনার লোকেশন যাত্রীরা ম্যাপে দেখতে পাচ্ছে।</p><button onclick="stopService()" class="mt-4 bg-red-100 px-6 py-2 rounded-xl text-red-600 font-bold">সার্ভিস বন্ধ করুন</button></div>`;
+            });
+        }
+
+        function stopService() {
+            const phone = localStorage.getItem('driverPhone');
+            db.ref('active_drivers/' + phone).remove();
+            localStorage.removeItem('isDriverOnline');
+            location.reload();
+        }
+
+        function calcDist(l1, o1, l2, o2) {
+            const R = 6371;
+            const dL = (l2-l1)*Math.PI/180, dO = (o2-o1)*Math.PI/180;
+            const a = Math.sin(dL/2)**2 + Math.cos(l1*Math.PI/180)*Math.cos(l2*Math.PI/180)*Math.sin(dO/2)**2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+
+        function shareTrip() {
+            const text = `সহজ যাতায়াত: আমার বর্তমান লোকেশন: https://www.google.com/maps?q=${userLat},${userLng}`;
+            if (navigator.share) navigator.share({ title: 'লোকেশন শেয়ার', text: text });
+            else alert(text);
+        }
+
+        window.onload = loadHistory;
+
+        // PWA Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('data:text/javascript;base64,c2VsZi5hZGRFdmVudExpc3RlbmVyKCdpbnN0YWxsJywgZSA9PiBzZWxmLnNraXBXYWl0aW5nKCkpOwpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoJ2ZldGNoJywgZSA9PiBlLnJlc3BvbmRXaXRoKGZldGNoKGUucmVxdWVzdCkpKTs=');
+            });
+        }
+    </script>
+</body>
+</html>
